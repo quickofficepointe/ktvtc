@@ -652,6 +652,32 @@
                     <span class="nav-text">Event Applications</span>
                 </a>
 
+                <!-- Online Courses Section -->
+                <div class="mt-6 mb-2">
+                    <p class="px-4 py-2 text-xs font-bold text-white/60 uppercase tracking-wider group-title">
+                        <i class="fas fa-laptop mr-2"></i>Online Courses
+                    </p>
+                </div>
+                <a href="{{ route('admin.elearning.orders') }}"
+                   class="admin-nav-link flex items-center px-4 py-3 rounded-xl {{ request()->routeIs('admin.elearning.orders') ? 'active' : '' }}">
+                    <i class="fas fa-receipt mr-3 text-lg"></i>
+                    <span class="nav-text">Orders</span>
+                    @php
+                        // Paid but waiting for a person (not confirmed by the bank, or portal access failing)
+                        $elearningAttention = rescue(fn () => \App\Models\ElearningOrder::where(fn ($q) => $q
+                            ->where('status', 'paid')->whereNotNull('unconfirmed_alert_sent_at'))
+                            ->orWhere(fn ($q) => $q->where('status', 'confirmed')->whereNotNull('provision_error'))->count(), 0, false);
+                    @endphp
+                    @if($elearningAttention > 0)
+                        <span class="badge ml-auto bg-warning text-white text-xs px-2 py-1 rounded-full">{{ $elearningAttention }}</span>
+                    @endif
+                </a>
+                <a href="{{ route('admin.elearning.courses') }}"
+                   class="admin-nav-link flex items-center px-4 py-3 rounded-xl {{ request()->routeIs('admin.elearning.courses*') ? 'active' : '' }}">
+                    <i class="fas fa-laptop-code mr-3 text-lg"></i>
+                    <span class="nav-text">Courses for sale</span>
+                </a>
+
                 <!-- Communications Section -->
                 <div class="mt-6 mb-2">
                     <p class="px-4 py-2 text-xs font-bold text-white/60 uppercase tracking-wider group-title">

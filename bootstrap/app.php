@@ -78,6 +78,9 @@ return Application::configure(basePath: dirname(__DIR__))
             '/application-payment/*',
             'application-payment/*',
 
+            // Online course STK callback (only the callback: checkout keeps CSRF protection)
+            'online-courses/payment/callback',
+
             // Add wildcard for any payment-related callbacks
             '*/payment/callback',
             '*/callback',

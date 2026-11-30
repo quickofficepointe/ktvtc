@@ -320,6 +320,10 @@ class KcbIpnRouter
                 if ($link instanceof KcbBuniTransaction && $link->transaction_type === 'application_fee') {
                     app(\App\Services\ApplicationKcbService::class)->markPaid($link, $ipn->transaction_id, $ipn->transaction_date);
                 }
+                // Online course: the bank's confirmation is what unlocks portal access
+                if ($link instanceof KcbBuniTransaction && $link->transaction_type === \App\Services\Elearning\ElearningPaymentService::TYPE) {
+                    app(\App\Services\Elearning\ElearningPaymentService::class)->confirmFromIpn($link, $ipn);
+                }
                 return $ipn;
             }
 

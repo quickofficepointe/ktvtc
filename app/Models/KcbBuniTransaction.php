@@ -59,6 +59,13 @@ class KcbBuniTransaction extends Model
     {
         return $this->belongsTo(Application::class, 'application_id');
     }
+
+    /** For transaction_type 'elearning_course', application_id holds the elearning_orders id. */
+    public function elearningOrder(): BelongsTo
+    {
+        return $this->belongsTo(ElearningOrder::class, 'application_id');
+    }
+
       public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);

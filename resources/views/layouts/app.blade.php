@@ -213,6 +213,9 @@
 
             {{-- STUDENT PORTAL & eLEARNING BUTTONS --}}
             <div class="hidden lg:flex items-center gap-3 whitespace-nowrap">
+                <a href="{{ route('elearning.index') }}" class="text-gray-800 hover:text-[#BF1F30] font-semibold py-2 px-2 transition-colors">
+                    Online courses
+                </a>
                 <a href="{{ route('login') }}"
                    class="bg-[#BF1F30] hover:bg-red-800 text-white font-semibold py-2 px-5 rounded-lg transition-all duration-200 shadow-md text-center">
                     Student Portal
@@ -257,6 +260,9 @@
             </a>
             <a href="https://elearning.ktvtc.ac.ke" target="_blank" class="block bg-gray-800 hover:bg-gray-900 text-white font-semibold py-2 px-4 rounded-lg text-center transition">
                 eLearning
+            </a>
+            <a href="{{ route('elearning.index') }}" class="block border border-gray-300 hover:border-[#BF1F30] text-gray-800 font-semibold py-2 px-4 rounded-lg text-center mt-3 transition">
+                Buy an online course
             </a>
         </div>
 
@@ -338,7 +344,7 @@
                     </div>
                 </div>
                 <div><h3 class="font-bold text-lg mb-4">Quick Links</h3><ul class="space-y-2"><li><a href="{{ route('mobile-schools.index') }}" class="hover:underline">M-School</a></li><li><a href="{{ route('aboutus.index') }}" class="hover:underline">About Us</a></li><li><a href="{{ route('contact') }}" class="hover:underline">Contact Us</a></li><li><a href="{{ route('policie.index') }}" class="hover:underline">Privacy Policy</a></li><li><a href="{{ route('policie.index') }}" class="hover:underline">Terms & Conditions</a></li></ul></div>
-                <div><h3 class="font-bold text-lg mb-4">Resources</h3><ul class="space-y-2"><li><a href="{{ route('course.index') }}" class="hover:underline">Our Courses</a></li><li><a href="{{ route('faq.index') }}" class="hover:underline">FAQs</a></li><li><a href="{{ route('gallerie.index') }}" class="hover:underline">Gallery</a></li><li><a href="{{ route('download.index') }}" class="hover:underline">Downloads</a></li><li><a href="{{ route('event.index') }}" class="hover:underline">Events</a></li></ul></div>
+                <div><h3 class="font-bold text-lg mb-4">Resources</h3><ul class="space-y-2"><li><a href="{{ route('course.index') }}" class="hover:underline">Our Courses</a></li><li><a href="{{ route('elearning.index') }}" class="hover:underline">Online Courses</a></li><li><a href="{{ route('faq.index') }}" class="hover:underline">FAQs</a></li><li><a href="{{ route('gallerie.index') }}" class="hover:underline">Gallery</a></li><li><a href="{{ route('download.index') }}" class="hover:underline">Downloads</a></li><li><a href="{{ route('event.index') }}" class="hover:underline">Events</a></li></ul></div>
                 <div><h3 class="font-bold text-lg mb-4">News & Media</h3><ul class="space-y-2"><li><a href="{{ route('partner.index') }}" class="hover:underline">Our Partners</a></li><li><a href="{{ route('blog.index') }}" class="hover:underline">News & Blogs</a></li><li><a href="{{ route('courseintake.show') }}" class="hover:underline">Our Intakes</a></li></ul></div>
             </div>
             <div class="mt-12 pt-8 relative">

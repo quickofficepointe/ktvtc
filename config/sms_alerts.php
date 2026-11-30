@@ -15,6 +15,9 @@ return [
     // Online applications and application-fee payments
     'applications' => $list('SMS_ALERT_APPLICATIONS', '0118946430'),
 
+    // Online (self-paced) course purchases that need a person: access failed, payment not confirmed, underpaid
+    'elearning' => $list('SMS_ALERT_ELEARNING', env('SMS_ALERT_APPLICATIONS', '0118946430')),
+
     // Everything else (e.g. events)
     'admin' => $list('SMS_ALERT_ADMIN', '0708112014,0792248340'),
 ];

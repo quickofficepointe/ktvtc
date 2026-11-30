@@ -528,6 +528,22 @@ Route::prefix('academic-terms')->name('academic-terms.')->group(function () {
         Route::post('/{application}/admit', [ApplicationAdmissionController::class, 'admit'])->name('admit');
     });
 
+    // Online (self-paced) courses sold on the website and delivered on the eLearning portal
+    Route::prefix('elearning')->name('elearning.')->group(function () {
+        Route::get('/courses', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'courses'])->name('courses');
+        Route::get('/courses/create', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'create'])->name('courses.create');
+        Route::post('/courses', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'store'])->name('courses.store');
+        Route::post('/courses/check-moodle', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'checkMoodleCourse'])->name('courses.check');
+        Route::get('/courses/{elearningCourse:id}/edit', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'edit'])->name('courses.edit');
+        Route::put('/courses/{elearningCourse:id}', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'update'])->name('courses.update');
+        Route::delete('/courses/{elearningCourse:id}', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'destroy'])->name('courses.destroy');
+
+        Route::get('/orders', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'orders'])->name('orders');
+        Route::post('/orders/{order}/confirm', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'confirm'])->name('orders.confirm');
+        Route::post('/orders/{order}/retry', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'retry'])->name('orders.retry');
+        Route::post('/orders/{order}/resend', [\App\Http\Controllers\Admin\ElearningAdminController::class, 'resend'])->name('orders.resend');
+    });
+
     // Event Applications
     Route::prefix('event-applications')->name('event-applications.')->group(function () {
         Route::get('/', [EventApplicationController::class, 'adminindex'])->name('index');
@@ -1740,6 +1756,18 @@ Route::prefix('application-payment')->name('application.payment.')->group(functi
     Route::post('/{applicationId}/initiate', [ApplicationPaymentController::class, 'initiatePayment'])->name('initiate');
     Route::post('/callback', [ApplicationPaymentController::class, 'paymentCallback'])->name('callback');
     Route::post('/status', [ApplicationPaymentController::class, 'checkPaymentStatus'])->name('status');
+});
+
+// Online (self-paced) courses: pay by M-Pesa on the website, get access on the eLearning portal
+Route::prefix('online-courses')->name('elearning.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\ElearningController::class, 'index'])->name('index');
+    // KCB's server posts here; it cannot log in. Never gives access by itself (see ElearningPaymentService).
+    Route::post('/payment/callback', [\App\Http\Controllers\ElearningController::class, 'callback'])->name('payment.callback');
+    Route::post('/order-status', [\App\Http\Controllers\ElearningController::class, 'status'])->middleware('throttle:60,1')->name('status');
+    Route::get('/order/{reference}', [\App\Http\Controllers\ElearningController::class, 'showOrder'])->name('order.show');
+    Route::post('/order/{reference}/pay', [\App\Http\Controllers\ElearningController::class, 'pay'])->middleware('throttle:6,1')->name('pay');
+    Route::get('/{elearningCourse}', [\App\Http\Controllers\ElearningController::class, 'show'])->name('show');
+    Route::post('/{elearningCourse}/order', [\App\Http\Controllers\ElearningController::class, 'order'])->middleware('throttle:6,1')->name('order');
 });
 
 // Public Library Routes
