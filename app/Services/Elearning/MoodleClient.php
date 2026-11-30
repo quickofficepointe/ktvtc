@@ -29,6 +29,13 @@ class MoodleClient
         return $courses[0] ?? null;
     }
 
+    /** @return array{id:int, fullname:string, shortname:string, summary:string, visible:int}|null */
+    public function courseByShortname(string $shortname): ?array
+    {
+        $courses = $this->call('core_course_get_courses_by_field', ['field' => 'shortname', 'value' => $shortname])['courses'] ?? [];
+        return $courses[0] ?? null;
+    }
+
     /** @return array{id:int, username:string, email:string, suspended?:bool}|null */
     public function userByEmail(string $email): ?array
     {
