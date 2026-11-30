@@ -157,7 +157,7 @@ class KcbSalesService extends KcbService
     {
         $accessToken = $this->getAccessToken();
         if (!$accessToken) {
-            return ['error' => 'Payment service authentication failed'];
+            return ['error' => $this->authFailureMessage()];
         }
 
         $stkPushUrl = $this->baseUrl . '/mm/api/request/1.0.0/stkpush';

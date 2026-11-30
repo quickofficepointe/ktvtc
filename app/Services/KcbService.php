@@ -14,6 +14,21 @@ class KcbService
     protected $consumerSecret;
     protected $callbackBaseUrl;
 
+    private const BLOCKED_KEY = 'kcb_buni_firewall_blocked';
+
+    /** What to tell the person at the till when no token could be had. */
+    public function authFailureMessage(): string
+    {
+        $blocked = Cache::get(self::BLOCKED_KEY);
+        if ($blocked) {
+            return 'KCB is not accepting M-Pesa prompts from the system right now (their firewall is blocking us'
+                . (!empty($blocked['ray']) ? ', KCB ref ' . $blocked['ray'] : '') . '). '
+                . 'Take cash, or let the customer pay to the till and record their M-Pesa code.';
+        }
+
+        return 'Could not connect to KCB to send the M-Pesa prompt. Try again in a minute, or take cash / a till payment.';
+    }
+
     public function __construct()
     {
         $this->baseUrl = config('services.kcb_buni.base_url', 'https://api.buni.kcbgroup.com');
@@ -27,6 +42,10 @@ class KcbService
         $cachedToken = Cache::get('kcb_buni_access_token');
         if ($cachedToken) {
             return $cachedToken;
+        }
+        // KCB's firewall turned us away a moment ago: don't knock again on every sale
+        if (Cache::has(self::BLOCKED_KEY)) {
+            return null;
         }
 
         $authUrl = $this->baseUrl . '/token?grant_type=client_credentials';
@@ -42,9 +61,19 @@ class KcbService
                 ->post($authUrl);
 
             if ($response->failed()) {
+                $body = $response->body();
+                if ($response->status() === 403 && stripos($body, 'cloudflare') !== false) {
+                    // Refused by KCB's firewall before our keys are even checked: only KCB can lift it
+                    preg_match('/Ray ID:\s*(?:<[^>]+>\s*)*([a-f0-9]{12,})/i', $body, $ray);
+                    Cache::put(self::BLOCKED_KEY, ['ray' => $ray[1] ?? null, 'at' => now()->toDateTimeString()], 120);
+                    Log::error('KCB Buni Auth Failed: blocked by KCB firewall (Cloudflare)', [
+                        'status' => 403, 'ray_id' => $ray[1] ?? null, 'url' => $authUrl,
+                    ]);
+                    return null;
+                }
                 Log::error('KCB Buni Auth Failed', [
                     'status' => $response->status(),
-                    'body' => $response->body(),
+                    'body' => mb_substr($body, 0, 2000),
                     'url' => $authUrl
                 ]);
                 return null;
@@ -98,7 +127,7 @@ class KcbService
     {
         $accessToken = $this->getAccessToken();
         if (!$accessToken) {
-            return ['error' => 'Payment service authentication failed'];
+            return ['error' => $this->authFailureMessage()];
         }
 
         try {
@@ -145,7 +174,7 @@ class KcbService
     {
         $accessToken = $this->getAccessToken();
         if (!$accessToken) {
-            return ['error' => 'Payment service authentication failed'];
+            return ['error' => $this->authFailureMessage()];
         }
 
         $stkPushUrl = $this->baseUrl . '/mm/api/request/1.0.0/stkpush';
