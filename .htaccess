@@ -1,5 +1,12 @@
 
 <IfModule mod_rewrite.c>
 RewriteEngine On
+
+# Drop a trailing slash here (ktvtc.ac.ke/application/ -> /application);
+# left to public/.htaccess it redirects to /public/application
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_URI} ^(.+)/$
+RewriteRule ^ %1 [L,R=301]
+
 RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>

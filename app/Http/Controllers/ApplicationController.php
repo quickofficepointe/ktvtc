@@ -90,9 +90,9 @@ class ApplicationController extends Controller
             'application_type' => 'required|in:new,transfer,continuing',
 
             // Documents - updated to accept images for ID and certificates
-            'id_document' => 'required|file|mimes:pdf,jpg,jpeg,png|max:2048',
-            'education_certificates' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
-            'passport_photo' => 'required|file|mimes:jpg,jpeg,png|max:1024',
+            'id_document' => 'required|file|mimes:pdf,jpg,jpeg,png|max:5120',
+            'education_certificates' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
+            'passport_photo' => 'required|file|mimes:jpg,jpeg,png|max:5120',
 
             // Emergency Contact
             'emergency_contact_name' => 'required|string|max:255',

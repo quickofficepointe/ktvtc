@@ -1665,6 +1665,10 @@ Route::post('messages', [MessageController::class, 'store'])->name('messages.sto
 Route::get('/courses', [CourseController::class, 'publicIndex'])->name('course.index');
 Route::get('/courses/{slug}', [CourseController::class, 'show'])->name('courses.show');
 Route::get('/departments/{slug}', [DepartmentController::class, 'show'])->name('departments.show');
+// Addresses people type or share for applying: all open the application form
+foreach (['apply', 'apply-now', 'admission', 'admissions', 'online-application', 'enroll', 'enrol'] as $applyAlias) {
+    Route::redirect('/' . $applyAlias, '/application', 301);
+}
 Route::get('/application/{course_slug?}', [ApplicationController::class, 'index'])->name('application.form');
 Route::post('/application', [ApplicationController::class, 'store'])->name('application.store');
 Route::get('/application/success/{id}', [ApplicationController::class, 'success'])->name('application.success');

@@ -206,11 +206,11 @@
                                 <select name="study_mode" id="studyMode" required
                                         class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-[#B91C1C] focus:border-transparent transition-colors">
                                     <option value="">-- Select Mode --</option>
-                                    <option value="full_time">Full Time</option>
-                                    <option value="part_time">Part Time</option>
-                                    <option value="evening">Evening Classes</option>
-                                    <option value="weekend">Weekend Classes</option>
-                                    <option value="online">Online</option>
+                                    <option value="full_time" @selected(old('study_mode') === 'full_time')>Full Time</option>
+                                    <option value="part_time" @selected(old('study_mode') === 'part_time')>Part Time</option>
+                                    <option value="evening" @selected(old('study_mode') === 'evening')>Evening Classes</option>
+                                    <option value="weekend" @selected(old('study_mode') === 'weekend')>Weekend Classes</option>
+                                    <option value="online" @selected(old('study_mode') === 'online')>Online</option>
                                 </select>
                                 @error('study_mode')
                                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -686,7 +686,7 @@
                             @enderror
                             <p class="text-sm text-gray-500 mt-2" id="documentDescription">
                                 Upload a clear copy of your National ID or Birth Certificate
-                                (PDF, JPG, PNG - Max 2MB)
+                                (PDF, JPG, PNG - a phone photo is fine)
                             </p>
                             <div id="idDocumentPreview" class="mt-2 hidden">
                                 <img id="idDocumentPreviewImage" class="h-32 rounded-lg border">
@@ -703,7 +703,7 @@
                             @enderror
                             <p class="text-sm text-gray-500 mt-2">
                                 Academic certificates and transcripts
-                                (PDF, JPG, PNG - Max 5MB)
+                                (PDF, JPG, PNG - a phone photo is fine)
                             </p>
                             <div id="educationCertificatesPreview" class="mt-2 hidden">
                                 <img id="educationCertificatesPreviewImage" class="h-32 rounded-lg border">
@@ -720,7 +720,7 @@
                             @enderror
                             <p class="text-sm text-gray-500 mt-2">
                                 Recent passport-size photo
-                                (JPG, PNG - Max 1MB)
+                                (JPG, PNG - a phone photo is fine)
                             </p>
                             <div id="passportPhotoPreview" class="mt-2 hidden">
                                 <img id="passportPhotoPreviewImage" class="h-32 rounded-lg border">
@@ -1345,12 +1345,12 @@
                     label.textContent = 'National ID Number *';
                     input.placeholder = 'Enter National ID number (e.g., 12345678)';
                     documentLabel.textContent = 'National ID Document *';
-                    documentDescription.textContent = 'Upload a clear copy of your National ID (both sides if applicable) (PDF, JPG, PNG - Max 2MB)';
+                    documentDescription.textContent = 'Upload a clear copy of your National ID (both sides if applicable) (PDF, JPG, PNG - a phone photo is fine)';
                 } else if (idType === 'birth_certificate') {
                     label.textContent = 'Birth Certificate Number *';
                     input.placeholder = 'Enter Birth Certificate number';
                     documentLabel.textContent = 'Birth Certificate *';
-                    documentDescription.textContent = 'Upload a clear copy of your Birth Certificate (PDF, JPG, PNG - Max 2MB)';
+                    documentDescription.textContent = 'Upload a clear copy of your Birth Certificate (PDF, JPG, PNG - a phone photo is fine)';
                 }
             }
 
@@ -1392,6 +1392,8 @@
         if (!selectedCourse) {
             const courseSelect = document.getElementById('courseSelect');
             if (courseSelect) {
+                const oldIntake = @json(old('intake_period'));
+                const oldStudyMode = @json(old('study_mode'));
                 courseSelect.addEventListener('change', function() {
                     const courseId = this.value;
                     const courseDetailsDiv = document.getElementById('courseDetails');
@@ -1415,6 +1417,13 @@
                                         option.textContent = `${intake.month} ${intake.year}`;
                                         intakeSelect.appendChild(option);
                                     });
+                                    if (!data.intakes.length) {
+                                        intakeSelect.innerHTML = '<option value="">No intake open yet - call +254 790 148 509</option>';
+                                    }
+                                    // Coming back after the form was sent back with an error: keep the student's choice
+                                    if (oldIntake && [...intakeSelect.options].some(o => o.value === oldIntake)) {
+                                        intakeSelect.value = oldIntake;
+                                    }
 
                                     // Update course preview
                                     const previewDiv = document.getElementById('coursePreview');
@@ -1437,6 +1446,13 @@
                         sessionStorage.removeItem('selected_course');
                     }
                 });
+
+                // A course is already chosen (form sent back with an error, or the
+                // browser kept the choice on Back): load its intakes straight away
+                if (courseSelect.value) {
+                    if (oldStudyMode) document.getElementById('studyModeSelect').value = oldStudyMode;
+                    courseSelect.dispatchEvent(new Event('change'));
+                }
             }
         }
 
@@ -1533,35 +1549,75 @@
         });
 
         // File validation
-        function validateFile(input, maxSizeMB, allowedExtensions) {
+        // Phone photos are usually 2-6 MB. Instead of turning them away, shrink
+        // big images in the browser before they are uploaded.
+        function shrinkImage(file, maxSide, quality) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    URL.revokeObjectURL(url);
+                    canvas.toBlob(blob => {
+                        if (!blob) return reject(new Error('could not read image'));
+                        const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+                        resolve(new File([blob], name, { type: 'image/jpeg' }));
+                    }, 'image/jpeg', quality);
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('could not read image')); };
+                img.src = url;
+            });
+        }
+
+        async function validateFile(input, maxSizeMB, allowedExtensions) {
             const file = input.files[0];
-            if (file) {
-                const extension = file.name.split('.').pop().toLowerCase();
-                if (!allowedExtensions.includes(extension)) {
-                    alert(`Please upload a file with one of these extensions: ${allowedExtensions.join(', ')}`);
-                    input.value = '';
-                    return false;
+            if (!file) return true;
+            const extension = file.name.split('.').pop().toLowerCase();
+            const isImage = ['jpg', 'jpeg', 'png'].includes(extension);
+            if (!allowedExtensions.includes(extension)) {
+                alert(extension === 'heic' || extension === 'heif'
+                    ? 'This photo is in HEIC format. Please take a screenshot of it, or change your camera setting to "Most Compatible" (JPG), and upload again.'
+                    : `Please upload a file with one of these extensions: ${allowedExtensions.join(', ')}`);
+                input.value = '';
+                return false;
+            }
+            if (isImage && file.size > 1.5 * 1024 * 1024) {
+                try {
+                    const small = await shrinkImage(file, 1600, 0.82);
+                    const dt = new DataTransfer();
+                    dt.items.add(small);
+                    input.files = dt.files;
+                    return true;
+                } catch (err) {
+                    // Older browsers: fall through to the size check below
                 }
-                if (file.size > maxSizeMB * 1024 * 1024) {
-                    alert(`File size must be less than ${maxSizeMB}MB`);
-                    input.value = '';
-                    return false;
-                }
+            }
+            if (input.files[0].size > maxSizeMB * 1024 * 1024) {
+                alert(`This file is too big (over ${maxSizeMB}MB). Please upload a smaller copy, or a photo instead of a scan.`);
+                input.value = '';
+                return false;
             }
             return true;
         }
 
         // Initialize file validations
         document.getElementById('idDocument')?.addEventListener('change', function() {
-            validateFile(this, 2, ['pdf', 'jpg', 'jpeg', 'png']);
-        });
-
-        document.getElementById('educationCertificates')?.addEventListener('change', function() {
             validateFile(this, 5, ['pdf', 'jpg', 'jpeg', 'png']);
         });
 
+        document.getElementById('educationCertificates')?.addEventListener('change', function() {
+            validateFile(this, 10, ['pdf', 'jpg', 'jpeg', 'png']);
+        });
+
         document.getElementById('passportPhoto')?.addEventListener('change', function() {
-            validateFile(this, 1, ['jpg', 'jpeg', 'png']);
+            validateFile(this, 5, ['jpg', 'jpeg', 'png']);
         });
 
         // Close modals on Escape key
