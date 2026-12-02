@@ -119,6 +119,40 @@
             </div>
             <button class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg font-semibold">Correct fee</button>
         </form>
+
+        @if($enrollment->course?->hasTermSetup())
+            @php
+                $nowTerm = $ledger->keys()->max() ?: 1;
+                $nowStart = $ledger->get($nowTerm)['registration']->starts_on ?? null;
+            @endphp
+            <form method="POST" action="{{ route('enrollment-terms.current-term', $enrollment) }}" class="bg-white rounded-xl border border-blue-200 p-5 space-y-3 text-sm"
+                  onsubmit="return confirm('Set this student to Term ' + this.current_term.value + '?')">
+                @csrf
+                <h3 class="font-semibold text-gray-800">Set the student's current term</h3>
+                <p class="text-xs text-gray-500">
+                    For existing students whose terms are wrong or missing. Pick the term they are in now and the day it started:
+                    every term up to it is registered (so the exam card can be printed once that term is paid) and terms registered beyond it are cancelled.
+                    The term dates follow the start date you give.
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <select name="current_term" class="no-select2 border rounded-lg px-3 py-2" required>
+                        @for($n = 1; $n <= $enrollment->course->term_count; $n++)
+                            <option value="{{ $n }}" @selected((int) old('current_term', $nowTerm) === $n)>Term {{ $n }}{{ $n === $nowTerm && $ledger->isNotEmpty() ? ' (now)' : '' }}</option>
+                        @endfor
+                    </select>
+                    <label class="flex items-center gap-2"><span class="text-xs text-gray-600 whitespace-nowrap">Term started on</span>
+                        <input type="date" name="term_started" required max="{{ now()->toDateString() }}" value="{{ old('term_started', optional($nowStart)->format('Y-m-d')) }}" class="flex-1 border rounded-lg px-3 py-2">
+                    </label>
+                    <input type="text" name="reason" minlength="5" maxlength="150" required value="{{ old('reason') }}" placeholder="Reason, e.g. confirmed with the class list" class="border rounded-lg px-3 py-2">
+                </div>
+                <button class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold">Set current term</button>
+            </form>
+        @else
+            <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-sm text-yellow-900">
+                To set this student's term, first split {{ $enrollment->course?->name ?? 'the course' }} into terms under
+                <a href="{{ route('finance.fee-structure.index') }}" class="underline font-semibold">Term Fees</a>.
+            </div>
+        @endif
     @endif
 
     @if($isFinance && $ledger->isNotEmpty())

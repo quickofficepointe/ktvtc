@@ -1336,6 +1336,7 @@ Route::middleware(['auth', 'verified', 'role.any:2,7'])->prefix('enrollment-term
     Route::middleware('role.any:7')->group(function () {
         Route::post('/{enrollment}/adjust', [EnrollmentTermController::class, 'adjust'])->name('adjust');
         Route::post('/{enrollment}/correct-fee', [EnrollmentTermController::class, 'correctFee'])->name('correct-fee');
+        Route::post('/{enrollment}/current-term', [EnrollmentTermController::class, 'setCurrentTerm'])->name('current-term');
         Route::post('/{enrollment}/refund', [EnrollmentTermController::class, 'refund'])->name('refund');
     });
 });

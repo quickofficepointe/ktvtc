@@ -41,6 +41,12 @@ class TermCalendar
         return $course->term_count + 1;
     }
 
+    /** The intake date that makes term $n start on $termStart. */
+    public function intakeFor(Course $course, Carbon $termStart, int $n): Carbon
+    {
+        return $this->add($termStart, $course, -($n - 1) * $course->term_length);
+    }
+
     private function add(Carbon $from, Course $course, int $amount): Carbon
     {
         return $course->term_length_unit === 'weeks'

@@ -107,6 +107,32 @@ class EnrollmentTermController extends Controller
     }
 
     /**
+     * Existing student: set the term they are in now (and when it started).
+     */
+    public function setCurrentTerm(Request $request, Enrollment $enrollment)
+    {
+        $data = $request->validate([
+            'current_term' => 'required|integer|min:1|max:20',
+            'term_started' => 'required|date|before_or_equal:today',
+            'reason'       => 'required|string|min:5|max:150',
+        ]);
+
+        try {
+            $result = $this->terms->setCurrentTerm($enrollment, (int) $data['current_term'], \Carbon\Carbon::parse($data['term_started']), Auth::id(), $data['reason']);
+        } catch (\DomainException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        \Log::info('Current term set by staff', ['enrollment' => $enrollment->id, 'term' => $data['current_term'],
+            'started' => $data['term_started'], 'by' => Auth::id(), 'result' => $result]);
+
+        $msg = "Student is now in Term {$data['current_term']}.";
+        if ($result['registered']) $msg .= ' Registered: Term ' . implode(', ', $result['registered']) . '.';
+        if ($result['cancelled']) $msg .= ' Cancelled: Term ' . implode(', ', $result['cancelled']) . '.';
+        return back()->with('success', $msg . ' The exam card opens once that term is paid.');
+    }
+
+    /**
      * Pay back money paid beyond the fees.
      */
     public function refund(Request $request, Enrollment $enrollment)

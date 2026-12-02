@@ -180,6 +180,79 @@ class TermRegistrationService
     }
 
     /**
+     * Existing student: finance says which term the student is in now and when it started.
+     * The term dates are lined up from that, every term up to it is registered (so its exam
+     * card can be printed once paid), and terms registered beyond it by mistake are cancelled.
+     *
+     * @return array{registered: int[], cancelled: int[]}
+     */
+    public function setCurrentTerm(Enrollment $enrollment, int $current, Carbon $termStart, int $userId, string $reason): array
+    {
+        $course = $enrollment->course;
+        if (!$course || !$course->hasTermSetup()) {
+            throw new \DomainException(($course->name ?? 'This course') . ' has not been split into terms yet. Set it up under Term Fees first.');
+        }
+        if ($current < 1 || $current > $course->term_count) {
+            throw new \DomainException("{$course->name} has {$course->term_count} terms; Term {$current} does not exist.");
+        }
+        if ($termStart->isFuture()) {
+            throw new \DomainException('The current term cannot start in the future.');
+        }
+
+        return DB::transaction(function () use ($enrollment, $course, $current, $termStart, $userId, $reason) {
+            $enrollment = Enrollment::with('course')->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
+
+            // Terms registered beyond the current one by mistake
+            $above = $enrollment->termRegistrations()->active()->where('term_number', '>', $current)->reorder('term_number', 'desc')->get();
+            foreach ($above as $reg) {
+                if ($reg->exam_card_downloaded_at) {
+                    throw new \DomainException("Term {$reg->term_number} exam card was already downloaded; it cannot be undone here.");
+                }
+            }
+            $cancelled = [];
+            foreach ($above as $reg) {
+                if ($reg->bills_enrollment) {
+                    $this->changeBilledTotal($enrollment, -(float) $reg->fee_amount);
+                }
+                $reg->update([
+                    'status'          => 'cancelled',
+                    'override_reason' => trim(($reg->override_reason ? $reg->override_reason . ' | ' : '') . "Cancelled by user {$userId}: student is in Term {$current} ({$reason})"),
+                ]);
+                $cancelled[] = $reg->term_number;
+            }
+
+            // Line the term dates up with what finance says
+            $intake = $this->calendar->intakeFor($course, $termStart->copy()->startOfDay(), $current);
+            [, $currentEnd] = $this->calendar->termDates($course, $intake, $current);
+            if (today()->gt($currentEnd)) {
+                $unit = $course->term_length_unit === 'weeks' ? 'week' : 'month';
+                throw new \DomainException("Terms of {$course->name} last {$course->term_length} {$unit}(s), so a Term {$current} that started on "
+                    . $termStart->format('d M Y') . " ended on {$currentEnd->format('d M Y')}. Pick a later start date or the next term.");
+            }
+            Enrollment::whereKey($enrollment->id)->update(['start_date' => $intake->toDateString()]);
+            $enrollment->start_date = $intake;
+            foreach (TermRegistration::where('enrollment_id', $enrollment->id)->get() as $reg) {
+                if ($reg->term_number <= $course->term_count) {
+                    [$s, $e] = $this->calendar->termDates($course, $intake, $reg->term_number);
+                    $reg->update(['starts_on' => $s, 'ends_on' => $e]);
+                }
+            }
+
+            // Register every term up to the current one
+            $have = $enrollment->termRegistrations()->active()->pluck('term_number')->all();
+            $registered = [];
+            for ($n = 1; $n <= $current; $n++) {
+                if (!in_array($n, $have, true)) {
+                    $this->create($enrollment, $n, TermRegistration::TYPE_STAFF, $userId, "Current term set to Term {$current}: {$reason}");
+                    $registered[] = $n;
+                }
+            }
+
+            return ['registered' => $registered, 'cancelled' => $cancelled];
+        });
+    }
+
+    /**
      * Undo the latest registration (e.g. registered by mistake). Term-billed fees are removed again.
      */
     public function cancelLatest(Enrollment $enrollment, string $reason, int $userId): TermRegistration
