@@ -56,6 +56,70 @@ class FeeAdjustmentService
     }
 
     /**
+     * Put right a fee that was entered wrongly (e.g. 445,000 typed for 44,500).
+     * Whole-course fee: sets the enrollment total and re-shares it over the registered terms.
+     * Per-term billing: sets one term's fee. Works on locked fees; the lock stays on.
+     */
+    public function correctFee(Enrollment $enrollment, ?TermRegistration $registration, float $correct, string $reason, int $userId): FeeAdjustment
+    {
+        $correct = round($correct, 2);
+        if ($correct < 0) {
+            throw new \DomainException('The correct fee cannot be below zero.');
+        }
+
+        return DB::transaction(function () use ($enrollment, $registration, $correct, $reason, $userId) {
+            $enrollment = Enrollment::with('course')->whereKey($enrollment->id)->lockForUpdate()->firstOrFail();
+
+            if ($registration) {
+                $registration = TermRegistration::where('enrollment_id', $enrollment->id)->whereKey($registration->id)->lockForUpdate()->firstOrFail();
+                if ($registration->status !== 'registered' || $registration->isExempt()) {
+                    throw new \DomainException("Term {$registration->term_number} is not a billed registration.");
+                }
+                $old = round((float) $registration->fee_amount, 2);
+                $delta = round($correct - $old, 2);
+                if ($delta == 0.0) {
+                    throw new \DomainException("Term {$registration->term_number} fee is already KES " . number_format($old, 2) . '.');
+                }
+                $registration->update(['fee_amount' => $correct]);
+                $this->changeFees($enrollment->id, $delta);
+                $what = "Term {$registration->term_number} fee";
+            } else {
+                if ($enrollment->billing_mode === 'term') {
+                    throw new \DomainException('This student is billed per term: correct the fee of the term that is wrong.');
+                }
+                $old = round((float) $enrollment->total_fees, 2);
+                $delta = round($correct - $old, 2);
+                if ($delta == 0.0) {
+                    throw new \DomainException('The course fee is already KES ' . number_format($old, 2) . '.');
+                }
+                $this->changeFees($enrollment->id, $delta);
+
+                // Re-share the corrected course fee over the terms already registered
+                $termCount = (int) ($enrollment->course?->term_count ?? 0);
+                if ($termCount > 0) {
+                    $base = $correct - $this->termChanges($enrollment);
+                    $regs = TermRegistration::where('enrollment_id', $enrollment->id)->where('status', 'registered')
+                        ->where('registration_type', '!=', TermRegistration::TYPE_EXEMPT)->lockForUpdate()->get();
+                    foreach ($regs as $reg) {
+                        $reg->update(['fee_amount' => round($base / $termCount + $this->changesForRegistration($reg->id), 2)]);
+                    }
+                }
+                $what = 'Course fee';
+            }
+
+            return FeeAdjustment::create([
+                'student_id'           => $enrollment->student_id,
+                'enrollment_id'        => $enrollment->id,
+                'term_registration_id' => $registration?->id,
+                'type'                 => FeeAdjustment::CORRECTION,
+                'fees_change'          => $delta,
+                'reason'               => "{$what} corrected from KES " . number_format($old, 2) . ' to KES ' . number_format($correct, 2) . ": {$reason}",
+                'created_by'           => $userId,
+            ]);
+        });
+    }
+
+    /**
      * Pay back money the student has paid beyond their fees.
      */
     public function refund(Enrollment $enrollment, float $amount, string $method, ?string $reference, string $reason, int $userId): FeeAdjustment

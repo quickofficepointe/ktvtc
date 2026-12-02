@@ -1176,6 +1176,7 @@ Route::middleware(['auth', 'verified', 'role.finance'])
         Route::post('/bulk/verify', [FinanceController::class, 'bulkVerifyFees'])->name('bulk.verify');
         Route::post('/{payment}/verify', [FinanceController::class, 'verifyStudentFee'])->name('verify');
         Route::post('/{payment}/reverse', [FinanceController::class, 'reverseStudentFee'])->name('reverse');
+        Route::post('/{payment}/details', [FinanceController::class, 'updateStudentFeeDetails'])->name('details');
         Route::post('/bulk/reconcile', [FinanceController::class, 'bulkReconcileFees'])->name('bulk.reconcile');
         Route::post('/{payment}/reconcile', [FinanceController::class, 'reconcileStudentFee'])->name('reconcile');
 
@@ -1334,6 +1335,7 @@ Route::middleware(['auth', 'verified', 'role.any:2,7'])->prefix('enrollment-term
     // Money changes that are not payments: finance only
     Route::middleware('role.any:7')->group(function () {
         Route::post('/{enrollment}/adjust', [EnrollmentTermController::class, 'adjust'])->name('adjust');
+        Route::post('/{enrollment}/correct-fee', [EnrollmentTermController::class, 'correctFee'])->name('correct-fee');
         Route::post('/{enrollment}/refund', [EnrollmentTermController::class, 'refund'])->name('refund');
     });
 });

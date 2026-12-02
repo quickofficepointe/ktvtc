@@ -345,6 +345,44 @@
         </div>
     </div>
 
+    @if($payment->isManuallyEditable())
+        <details class="mt-6 bg-white rounded-xl border p-5 text-sm" @if($errors->any()) open @endif>
+            <summary class="font-semibold text-gray-800 cursor-pointer"><i class="fas fa-pen mr-1 text-gray-500"></i> Correct payment details</summary>
+            <p class="text-xs text-gray-500 mt-2 mb-3">
+                Fix how this payment was made: method, date, M-Pesa / bank code, or payer. The change is written in the notes.
+                <strong>Wrong amount or wrong student?</strong> Reverse this payment and record it again.
+            </p>
+            <form method="POST" action="{{ route('finance.student-fees.details', $payment) }}" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                @csrf
+                <label class="block"><span class="text-xs text-gray-600">Method</span>
+                    <select name="payment_method" class="no-select2 w-full border rounded-lg px-3 py-2" required>
+                        @foreach(['cash' => 'Cash', 'mpesa' => 'M-Pesa', 'bank' => 'Bank Transfer', 'other' => 'Other'] as $v => $l)
+                            <option value="{{ $v }}" @selected(old('payment_method', $payment->payment_method) === $v)>{{ $l }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="block"><span class="text-xs text-gray-600">Payment date</span>
+                    <input type="date" name="payment_date" max="{{ now()->toDateString() }}" required value="{{ old('payment_date', optional($payment->payment_date)->format('Y-m-d')) }}" class="w-full border rounded-lg px-3 py-2">
+                </label>
+                <label class="block"><span class="text-xs text-gray-600">M-Pesa / bank code</span>
+                    <input type="text" name="transaction_code" maxlength="100" value="{{ old('transaction_code', $payment->transaction_code) }}" class="w-full border rounded-lg px-3 py-2">
+                </label>
+                <label class="block"><span class="text-xs text-gray-600">Payer name</span>
+                    <input type="text" name="payer_name" maxlength="255" value="{{ old('payer_name', $payment->payer_name) }}" class="w-full border rounded-lg px-3 py-2">
+                </label>
+                <label class="block"><span class="text-xs text-gray-600">Payer phone</span>
+                    <input type="text" name="payer_phone" maxlength="20" value="{{ old('payer_phone', $payment->payer_phone) }}" class="w-full border rounded-lg px-3 py-2">
+                </label>
+                <label class="block"><span class="text-xs text-gray-600">Reason for the change *</span>
+                    <input type="text" name="reason" minlength="5" maxlength="255" required value="{{ old('reason') }}" placeholder="e.g. student brought the M-Pesa message" class="w-full border rounded-lg px-3 py-2">
+                </label>
+                <div class="md:col-span-3">
+                    <button class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-semibold">Save details</button>
+                </div>
+            </form>
+        </details>
+    @endif
+
     <div class="mt-6">
         <a href="{{ route('finance.student-fees.index') }}"
            class="text-primary hover:text-primary-dark hover:underline font-medium inline-flex items-center">

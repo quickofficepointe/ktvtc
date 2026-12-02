@@ -79,6 +79,34 @@ class EnrollmentTermController extends Controller
     }
 
     /**
+     * Put right a fee entered wrongly: the whole-course fee, or one term's fee for per-term billing.
+     */
+    public function correctFee(Request $request, Enrollment $enrollment)
+    {
+        $data = $request->validate([
+            'term_registration_id' => 'nullable|integer',
+            'correct_fee'          => 'required|numeric|min:0|max:10000000',
+            'reason'               => 'required|string|min:5|max:200',
+        ]);
+        $registration = !empty($data['term_registration_id'])
+            ? TermRegistration::where('enrollment_id', $enrollment->id)->findOrFail($data['term_registration_id'])
+            : null;
+
+        try {
+            $this->adjustments->correctFee($enrollment, $registration, (float) $data['correct_fee'], $data['reason'], Auth::id());
+        } catch (\DomainException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        \Log::info('Fee corrected by finance', ['enrollment' => $enrollment->id, 'term_registration' => $registration?->id,
+            'correct_fee' => $data['correct_fee'], 'by' => Auth::id(), 'reason' => $data['reason']]);
+
+        $enrollment->refresh();
+        return back()->with('success', 'Fee corrected. Total billed is now KES ' . number_format($enrollment->total_fees, 2)
+            . ', balance KES ' . number_format($enrollment->balance, 2) . '.');
+    }
+
+    /**
      * Pay back money paid beyond the fees.
      */
     public function refund(Request $request, Enrollment $enrollment)

@@ -87,6 +87,40 @@
         @endif
     </div>
 
+    @if($isFinance)
+        @php $termBilled = $enrollment->billing_mode === 'term'; @endphp
+        <form method="POST" action="{{ route('enrollment-terms.correct-fee', $enrollment) }}" class="bg-white rounded-xl border border-amber-200 p-5 space-y-3 text-sm"
+              onsubmit="return confirm('Change the fee to KES ' + Number(this.correct_fee.value).toLocaleString() + '?')">
+            @csrf
+            <h3 class="font-semibold text-gray-800">Correct a fee entered wrongly</h3>
+            <p class="text-xs text-gray-500">
+                For typing mistakes, e.g. 445,000 entered for 44,500. Enter the <strong>right fee</strong>, not the difference.
+                @if($termBilled)
+                    This student is billed per term: pick the term that is wrong.
+                @else
+                    The course fee is shared again over the terms ({{ $enrollment->course?->term_count ?? '?' }} terms).
+                @endif
+                Works even when the fee is locked. Shown on the statement as "Fee corrected".
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                @if($termBilled)
+                    <select name="term_registration_id" class="no-select2 border rounded-lg px-3 py-2" required>
+                        @foreach($ledger as $row)
+                            @unless($row['registration']->isExempt())
+                                <option value="{{ $row['registration']->id }}">Term {{ $row['term'] }} (now KES {{ number_format($row['fee'], 2) }})</option>
+                            @endunless
+                        @endforeach
+                    </select>
+                @else
+                    <div class="border rounded-lg px-3 py-2 bg-gray-50 text-gray-600">Course fee now: <strong>KES {{ number_format($enrollment->total_fees, 2) }}</strong></div>
+                @endif
+                <input type="number" name="correct_fee" min="0" step="0.01" required value="{{ old('correct_fee') }}" placeholder="Correct fee (KES)" class="border rounded-lg px-3 py-2">
+                <input type="text" name="reason" minlength="5" maxlength="200" required value="{{ old('reason') }}" placeholder="Reason, e.g. typing error at admission" class="border rounded-lg px-3 py-2">
+            </div>
+            <button class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg font-semibold">Correct fee</button>
+        </form>
+    @endif
+
     @if($isFinance && $ledger->isNotEmpty())
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form method="POST" action="{{ route('enrollment-terms.adjust', $enrollment) }}" class="bg-white rounded-xl border p-5 space-y-3 text-sm">

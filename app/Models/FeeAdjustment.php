@@ -18,6 +18,7 @@ class FeeAdjustment extends Model
     public const TRANSFER_OUT = 'transfer_out';
     public const TRANSFER_IN  = 'transfer_in';
     public const WRITE_OFF    = 'write_off';
+    public const CORRECTION   = 'correction';
 
     /** Term adjustments finance can make, and whether they lower the fee. */
     public const TERM_TYPES = [
@@ -64,6 +65,7 @@ class FeeAdjustment extends Model
             self::TRANSFER_OUT => 'Moved to new course',
             self::TRANSFER_IN  => 'Brought from previous course',
             self::WRITE_OFF    => 'Balance cleared on course change',
+            self::CORRECTION   => 'Fee corrected',
             default            => self::TERM_TYPES[$this->type] ?? ucfirst($this->type),
         } . ($this->termRegistration ? " (Term {$this->termRegistration->term_number})" : '');
     }

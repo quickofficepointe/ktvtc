@@ -101,6 +101,13 @@ class FeePayment extends Model
     /**
      * ============ STATIC METHODS ============
      */
+    /** Typed in by staff (not from the bank) and not reversed: its details can be corrected. */
+    public function isManuallyEditable(): bool
+    {
+        return $this->status !== 'reversed' && $this->import_source !== 'kcb_ipn'
+            && empty($this->kcb_transaction_id) && $this->payment_method !== 'kcb';
+    }
+
     public static function generateReceiptNumber()
     {
         $year = date('Y');

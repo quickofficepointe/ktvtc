@@ -183,6 +183,12 @@
                                     <i class="fas fa-credit-card mr-1"></i>
                                     Pay
                                 </a>
+                                <a href="{{ route('enrollment-terms.show', $enrollment) }}"
+                                   class="ml-3 text-indigo-600 hover:text-indigo-800 text-sm font-medium whitespace-nowrap"
+                                   title="Terms, fee corrections, discounts and refunds">
+                                    <i class="fas fa-sliders-h mr-1"></i>
+                                    Terms &amp; fees
+                                </a>
                             </td>
                         </tr>
                     @empty

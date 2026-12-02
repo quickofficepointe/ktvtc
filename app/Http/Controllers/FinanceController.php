@@ -524,6 +524,63 @@ class FinanceController extends Controller
     }
 
     /**
+     * Put right how a manually recorded payment was made (method, date, code, payer).
+     * The amount is not changed here: a wrong amount is reversed and recorded again.
+     * KCB payments come from the bank and cannot be edited.
+     */
+    public function updateStudentFeeDetails(Request $request, FeePayment $payment)
+    {
+        if (!$payment->isManuallyEditable()) {
+            return redirect()->back()->with('error', 'Only payments typed in by staff can be edited. KCB payments come from the bank; reverse them instead.');
+        }
+
+        $data = $request->validate([
+            'payment_method'   => 'required|in:cash,mpesa,bank,other',
+            'payment_date'     => 'required|date|before_or_equal:today',
+            'transaction_code' => 'nullable|required_if:payment_method,mpesa,bank|string|max:100',
+            'payer_name'       => 'nullable|string|max:255',
+            'payer_phone'      => 'nullable|string|max:20',
+            'reason'           => 'required|string|min:5|max:255',
+        ]);
+        $data['transaction_code'] = trim((string) ($data['transaction_code'] ?? '')) ?: null;
+
+        if ($code = $data['transaction_code']) {
+            if ($other = FeePayment::where('transaction_code', $code)->where('status', '!=', 'reversed')->whereKeyNot($payment->id)->first()) {
+                return redirect()->back()->withInput()->with('error', "Code {$code} is already recorded (receipt {$other->receipt_number}).");
+            }
+            if (KcbIpn::where('transaction_id', $code)->exists()) {
+                return redirect()->back()->withInput()->with('error', "Code {$code} was received from KCB. Reverse this payment and apply the KCB payment from Finance › KCB Payments, so it is not counted twice.");
+            }
+        }
+
+        $fields = ['payment_method' => 'method', 'payment_date' => 'date', 'transaction_code' => 'code', 'payer_name' => 'payer', 'payer_phone' => 'payer phone'];
+        $changes = [];
+        foreach ($fields as $field => $label) {
+            $old = $payment->{$field} instanceof \Carbon\CarbonInterface ? $payment->{$field}->format('Y-m-d') : (string) ($payment->{$field} ?? '');
+            $new = (string) ($data[$field] ?? '');
+            if ($old !== $new) {
+                $changes[] = "{$label} " . ($old === '' ? '-' : $old) . ' -> ' . ($new === '' ? '-' : $new);
+            }
+        }
+        if (!$changes) {
+            return redirect()->back()->with('error', 'Nothing was changed.');
+        }
+
+        $line = '[' . now()->format('d M Y H:i') . ', ' . (Auth::user()->name ?? 'staff') . '] Details corrected (' . $data['reason'] . '): ' . implode('; ', $changes);
+        $payment->update([
+            'payment_method'   => $data['payment_method'],
+            'payment_date'     => $data['payment_date'],
+            'transaction_code' => $data['transaction_code'],
+            'payer_name'       => $data['payer_name'] ?? null,
+            'payer_phone'      => $data['payer_phone'] ?? null,
+            'notes'            => trim(($payment->notes ? $payment->notes . "\n" : '') . $line),
+        ]);
+        Log::info('Fee payment details corrected', ['payment' => $payment->id, 'by' => Auth::id(), 'changes' => $changes, 'reason' => $data['reason']]);
+
+        return redirect()->back()->with('success', 'Payment details updated.');
+    }
+
+    /**
      * Show a single student fee payment
      */
     public function showStudentFee(FeePayment $payment)
